@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HostInsight Printable Maintenance Report</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="report-toolbar no-print">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <img src="icons/icon48.png" alt="HostInsight" style="width:28px;height:28px;border-radius:6px;" />
+      <strong>HostInsight Executive &amp; Maintenance Report</strong>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button id="btnDownloadCsv" class="btn btn-secondary btn-sm" type="button">Download CSV</button>
+      <button id="btnPrintPdf" class="btn btn-primary btn-sm" type="button">Print / Save as PDF</button>
+    </div>
+  </div>
+
+  <main id="reportSheet" class="report-sheet">
+    <div id="loadingMsg" class="muted">Loading saved report...</div>
+    <div id="reportBody" class="hidden"></div>
+  </main>
+
+  <script type="module" src="report.js"></script>
+</body>
+</html>

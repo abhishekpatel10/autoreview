@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HostInsight Settings</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="options-container">
+    <div class="options-header">
+      <img src="icons/icon128.png" alt="HostInsight Logo" />
+      <div>
+        <h1>HostInsight Settings</h1>
+        <p>Configure your AI provider, API keys (stored securely in <code>chrome.storage.sync</code>), and scraping defaults.</p>
+      </div>
+    </div>
+
+    <div id="statusAlert" class="alert hidden" style="margin-bottom: 16px;"></div>
+
+    <form id="settingsForm">
+      <!-- Provider Selection -->
+      <section class="card" style="margin-bottom: 16px;">
+        <div class="card-header">
+          <h2 class="card-title">1. AI Provider</h2>
+        </div>
+
+        <div class="provider-grid">
+          <div id="cardGemini" class="provider-card selected" data-provider="gemini" role="button" tabindex="0">
+            <h3>Google Gemini (Recommended)</h3>
+            <p>1M+ token context window — analyze 500+ guest reviews in a single pass with fast structured JSON output.</p>
+          </div>
+          <div id="cardNvidia" class="provider-card" data-provider="nvidia" role="button" tabindex="0">
+            <h3>NVIDIA NIM</h3>
+            <p>Hosted open-weight models like <code>meta/llama-3.1-70b-instruct</code> via NVIDIA Build API.</p>
+          </div>
+        </div>
+
+        <!-- Gemini Config -->
+        <div id="geminiFields">
+          <div class="form-group">
+            <label for="geminiApiKey">Google Gemini API Key</label>
+            <div class="input-with-btn">
+              <input id="geminiApiKey" class="form-control" type="password" placeholder="AIzaSy..." autocomplete="off" />
+              <button id="toggleGeminiKey" class="btn btn-secondary btn-sm" type="button">Show</button>
+            </div>
+            <div class="form-help">
+              Get a free key from Google AI Studio: <code>aistudio.google.com/apikey</code>. Your key is never shared outside Google's API.
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="geminiModel">Gemini Model</label>
+            <div class="input-with-btn">
+              <select id="geminiModel" class="form-control"></select>
+              <button id="btnFetchModels" class="btn btn-secondary btn-sm" type="button" title="Query Google API for live models available to your API key">
+                Fetch Live
+              </button>
+            </div>
+            <div class="form-help">
+              Click <strong>Fetch Live</strong> after pasting your API key to load the exact Gemini models currently enabled for your account.
+            </div>
+          </div>
+        </div>
+
+        <!-- NVIDIA NIM Config -->
+        <div id="nvidiaFields" class="hidden">
+          <div class="form-group">
+            <label for="nvidiaApiKey">NVIDIA NIM API Key</label>
+            <div class="input-with-btn">
+              <input id="nvidiaApiKey" class="form-control" type="password" placeholder="nvapi-..." autocomplete="off" />
+              <button id="toggleNvidiaKey" class="btn btn-secondary btn-sm" type="button">Show</button>
+            </div>
+            <div class="form-help">
+              Get an API key from NVIDIA Build: <code>build.nvidia.com</code>.
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="nvidiaModel">NVIDIA NIM Model</label>
+            <select id="nvidiaModel" class="form-control"></select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="customModel">Custom Model Override (Optional)</label>
+          <input id="customModel" class="form-control" type="text" placeholder="Leave blank to use selected model above" />
+          <div class="form-help">Useful if you want to target a specific newer model ID without waiting for an extension update.</div>
+        </div>
+      </section>
+
+      <!-- Analysis & Scraping Preferences -->
+      <section class="card" style="margin-bottom: 16px;">
+        <div class="card-header">
+          <h2 class="card-title">2. Language &amp; Scraping Preferences</h2>
+        </div>
+
+        <div class="form-group">
+          <label for="outputLanguage">Report Output Language (Auto-translates foreign reviews)</label>
+          <select id="outputLanguage" class="form-control">
+            <option value="English">English (Default)</option>
+            <option value="Spanish">Spanish</option>
+            <option value="French">French</option>
+            <option value="German">German</option>
+            <option value="Italian">Italian</option>
+            <option value="Portuguese">Portuguese</option>
+            <option value="Japanese">Japanese</option>
+            <option value="Arabic">Arabic</option>
+          </select>
+          <div class="form-help">Non-matching guest reviews (e.g., Spanish, French, German) are automatically translated and summarized in this language.</div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="defaultScrapeMode">Default Scrape Mode</label>
+            <select id="defaultScrapeMode" class="form-control">
+              <option value="current">Current Page Only (Fast)</option>
+              <option value="multipage">Multi-Page / Auto-Scroll</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="defaultMaxPages">Default Max Pages</label>
+            <select id="defaultMaxPages" class="form-control">
+              <option value="2">2 pages (~20 reviews)</option>
+              <option value="3">3 pages (~30 reviews)</option>
+              <option value="5">5 pages (~50 reviews)</option>
+              <option value="8">8 pages (~80 reviews)</option>
+              <option value="10">10 pages (~100 reviews)</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- Auto-Reply Defaults -->
+      <section class="card" style="margin-bottom: 16px;">
+        <div class="card-header">
+          <h2 class="card-title">3. Review Auto-Reply Defaults</h2>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="defaultReplyTone">Default Reply Tone</label>
+            <select id="defaultReplyTone" class="form-control"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="defaultReplyLanguage">Default Reply Language</label>
+            <select id="defaultReplyLanguage" class="form-control">
+              <option value="auto">Match Guest's Language (Recommended)</option>
+              <option value="English">English</option>
+              <option value="Spanish">Spanish</option>
+              <option value="French">French</option>
+              <option value="German">German</option>
+              <option value="Italian">Italian</option>
+              <option value="Portuguese">Portuguese</option>
+              <option value="Japanese">Japanese</option>
+              <option value="Arabic">Arabic</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="replySignature">Default Sign-off / Host Signature (Optional)</label>
+          <input id="replySignature" class="form-control" type="text" placeholder="e.g., Warm regards, The Ocean View Hotel Team" maxlength="120" />
+          <div class="form-help">Automatically appended to drafted guest review replies. You can also edit it per session in the Side Panel.</div>
+        </div>
+      </section>
+
+      <div class="btn-group">
+        <button id="btnSave" class="btn btn-primary" type="submit">Save Settings</button>
+        <button id="btnTest" class="btn btn-secondary" type="button">
+          <span id="testSpinner" class="spinner spinner-dark hidden"></span>
+          <span>Test API Connection</span>
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

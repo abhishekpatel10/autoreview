@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HostInsight: Review Analyzer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="HostInsight Logo" class="brand-icon" />
+        <div class="brand-text">
+          <h1>HostInsight</h1>
+          <span>Hospitality Review Analyzer</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnHistory" class="icon-btn" type="button" title="Saved Reports History">
+          History <span id="historyCountBadge">(0)</span>
+        </button>
+        <button id="btnSettings" class="icon-btn" type="button" title="Configure AI Provider & API Key">
+          ⚙ Settings
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- Missing API Key Banner -->
+      <div id="apiKeyAlert" class="alert alert-warning hidden">
+        <div>
+          <strong>API key not configured.</strong> Add your Google Gemini or NVIDIA NIM key in Settings to analyze reviews.
+        </div>
+        <button id="btnQuickSettings" class="btn btn-secondary btn-sm" type="button">Setup</button>
+      </div>
+
+      <!-- Error Banner -->
+      <div id="errorBanner" class="alert alert-error hidden">
+        <div id="errorText"></div>
+        <button id="btnDismissError" class="btn-link" type="button">Dismiss</button>
+      </div>
+
+      <!-- Main Analyzer View -->
+      <div id="analyzerView">
+        <!-- Scraper & Controls Card -->
+        <section class="card">
+          <div class="page-status-bar">
+            <span id="platformPill" class="pill">Checking active tab...</span>
+            <span id="providerPill" class="pill pill-info">Gemini</span>
+          </div>
+
+          <div class="control-row">
+            <div class="segmented" role="group" aria-label="Scrape mode">
+              <button id="modeCurrent" type="button" class="active">Current Page</button>
+              <button id="modeMulti" type="button">Multi-Page</button>
+            </div>
+
+            <label id="maxPagesWrap" class="pages-picker hidden" for="maxPagesSelect">
+              Max pages:
+              <select id="maxPagesSelect">
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="5" selected>5</option>
+                <option value="8">8</option>
+                <option value="10">10</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="btn-group">
+            <button id="btnExtractAnalyze" class="btn btn-primary" type="button">
+              <span id="analyzeSpinner" class="spinner hidden"></span>
+              <span id="analyzeBtnLabel">Extract &amp; Analyze</span>
+            </button>
+            <button id="btnCollectOnly" class="btn btn-secondary" type="button" title="Scrape reviews without calling AI yet">
+              Collect Only
+            </button>
+            <button id="btnStopScrape" class="btn btn-danger hidden" type="button">Stop</button>
+          </div>
+
+          <!-- Progress Status -->
+          <div id="progressBox" class="progress-box hidden">
+            <div class="progress-left">
+              <span class="spinner spinner-dark"></span>
+              <span id="progressText">Collecting reviews...</span>
+            </div>
+            <span id="progressCount" class="pill pill-info">0</span>
+          </div>
+
+          <!-- Cached report hint for current URL -->
+          <div id="cacheHint" class="alert alert-info hidden" style="margin-top: 10px;">
+            <span id="cacheHintText">A saved analysis exists for this property.</span>
+            <button id="btnLoadCached" class="btn btn-secondary btn-sm" type="button">Load</button>
+          </div>
+        </section>
+
+        <!-- Scraped Reviews Ready / Preview Card (shown when reviews collected) -->
+        <section id="scrapedPreviewCard" class="card hidden" style="margin-top: 12px;">
+          <div class="card-header">
+            <h2 class="card-title">Collected Reviews (<span id="scrapedCount">0</span>)</h2>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button id="btnAnalyzeCollected" class="btn btn-primary btn-sm" type="button">Analyze with AI</button>
+              <button id="btnTogglePreview" class="btn btn-secondary btn-sm" type="button">Show</button>
+            </div>
+          </div>
+          <div id="scrapedMeta" class="muted"></div>
+          <div id="reviewPreviewList" class="review-preview-list hidden"></div>
+        </section>
+
+        <!-- Workspace Tabs (Insights vs Review Replies) -->
+        <div id="workspaceTabs" class="workspace-tabs hidden" role="tablist">
+          <button id="tabInsights" class="workspace-tab active" type="button" role="tab" aria-selected="true">
+            📊 Insights Report
+          </button>
+          <button id="tabReplies" class="workspace-tab" type="button" role="tab" aria-selected="false">
+            💬 Reply to Reviews <span id="repliesTabCount">(0)</span>
+          </button>
+        </div>
+
+        <!-- Empty State (before any report is loaded) -->
+        <section id="emptyState" class="card empty-state" style="margin-top: 12px;">
+          <h3>Ready to Analyze &amp; Reply to Guest Reviews</h3>
+          <p>
+            Open a hotel or listing review page on any supported platform, then click
+            <strong>Extract &amp; Analyze</strong> to generate health scores, critical issues, operational checklists, and tailored AI replies.
+          </p>
+          <div class="site-chips">
+            <span class="pill pill-info">Booking.com</span>
+            <span class="pill pill-info">Airbnb</span>
+            <span class="pill pill-info">Google Reviews</span>
+          </div>
+        </section>
+
+        <!-- AI Review Replies Workspace -->
+        <div id="repliesWorkspace" class="hidden" style="display:flex; flex-direction:column; gap:12px; margin-top:12px;">
+          <section class="card">
+            <div class="card-header">
+              <h3 class="card-title">💬 AI Review Reply Studio</h3>
+              <span id="repliesProgressPill" class="pill">0 / 0 drafted</span>
+            </div>
+
+            <div class="reply-controls-grid">
+              <div class="reply-control-field">
+                <label for="replyToneSelect">Reply Tone</label>
+                <select id="replyToneSelect"></select>
+              </div>
+              <div class="reply-control-field">
+                <label for="replyLangSelect">Reply Language</label>
+                <select id="replyLangSelect">
+                  <option value="auto">Match Guest Language</option>
+                  <option value="English">English</option>
+                  <option value="Spanish">Spanish</option>
+                  <option value="French">French</option>
+                  <option value="German">German</option>
+                  <option value="Italian">Italian</option>
+                  <option value="Portuguese">Portuguese</option>
+                  <option value="Japanese">Japanese</option>
+                  <option value="Arabic">Arabic</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="reply-controls-grid">
+              <div class="reply-control-field">
+                <label for="replySignatureInput">Sign-off / Signature</label>
+                <input id="replySignatureInput" type="text" placeholder="e.g., Warmly, The Grand Hotel Team" maxlength="120" />
+              </div>
+              <div class="reply-control-field">
+                <label for="replyCustomNoteInput">Extra Context (Optional)</label>
+                <input id="replyCustomNoteInput" type="text" placeholder="e.g., Mention our new AC units" maxlength="200" />
+              </div>
+            </div>
+
+            <div class="btn-group" style="margin-top:8px;">
+              <button id="btnDraftAllReplies" class="btn btn-primary btn-sm" type="button">
+                <span id="batchReplySpinner" class="spinner hidden"></span>
+                <span id="batchReplyLabel">✨ Draft Replies for All</span>
+              </button>
+              <button id="btnCopyAllReplies" class="btn btn-secondary btn-sm" type="button">Copy All Drafts</button>
+            </div>
+
+            <div id="replyFilterPills" class="filter-pills" style="margin-top:10px;">
+              <button class="filter-pill active" data-rfilter="all" type="button">All</button>
+              <button class="filter-pill" data-rfilter="pending" type="button">Needs Reply</button>
+              <button class="filter-pill" data-rfilter="drafted" type="button">Drafted</button>
+              <button class="filter-pill" data-rfilter="replied" type="button">Replied</button>
+            </div>
+          </section>
+
+          <div id="replyCardsContainer" class="reply-card-list"></div>
+        </div>
+
+        <!-- Analysis Report Dashboard -->
+        <div id="reportDashboard" class="hidden" style="display:flex; flex-direction:column; gap:12px; margin-top:12px;">
+          <!-- 1. Executive Summary Card -->
+          <section id="summaryCard" class="card">
+            <div class="summary-hero">
+              <div id="gaugeWrap" class="gauge-wrap tier-green">
+                <svg class="gauge-svg" viewBox="0 0 84 84" aria-hidden="true">
+                  <circle class="gauge-track" cx="42" cy="42" r="35"></circle>
+                  <circle id="gaugeArc" class="gauge-fill" cx="42" cy="42" r="35"
+                    stroke-dasharray="219.91" stroke-dashoffset="219.91"></circle>
+                </svg>
+                <div class="gauge-center">
+                  <span id="scoreValue" class="gauge-score">--</span>
+                  <span class="gauge-sub">/ 100</span>
+                </div>
+              </div>
+
+              <div class="summary-meta">
+                <h2 id="reportPropertyTitle" class="property-title">Property Name</h2>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                  <span id="sentimentBadge" class="sentiment-badge tier-green">🟢 Positive</span>
+                  <span id="reportPlatformTag" class="pill">Booking.com</span>
+                </div>
+                <div id="reportTimestamp" class="muted" style="margin-top:5px;"></div>
+              </div>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-box">
+                <div id="kpiReviews" class="kpi-value">0</div>
+                <div class="kpi-label">Reviews</div>
+              </div>
+              <div class="kpi-box">
+                <div id="kpiAvgRating" class="kpi-value">--</div>
+                <div class="kpi-label">Avg Rating /10</div>
+              </div>
+              <div class="kpi-box">
+                <div id="kpiIssues" class="kpi-value">0</div>
+                <div class="kpi-label">Critical Issues</div>
+              </div>
+            </div>
+
+            <div id="languageNotice" class="muted hidden" style="margin-top:8px;"></div>
+            <div id="truncationNotice" class="muted hidden" style="margin-top:4px;"></div>
+
+            <!-- Rating Distribution Mini Chart -->
+            <div id="ratingDistChart" class="dist-chart hidden"></div>
+          </section>
+
+          <!-- 2. Top Praises -->
+          <section class="card">
+            <div class="card-header">
+              <h3 class="card-title">✨ Top Guest Praises</h3>
+            </div>
+            <div id="praisesContainer" class="praise-list"></div>
+          </section>
+
+          <!-- 3. Critical Issues -->
+          <section class="card">
+            <div class="card-header">
+              <h3 class="card-title">⚠ Critical Issues</h3>
+              <div id="severityFilters" class="filter-pills">
+                <button class="filter-pill active" data-sev="All" type="button">All</button>
+                <button class="filter-pill" data-sev="High" type="button">High</button>
+                <button class="filter-pill" data-sev="Medium" type="button">Medium</button>
+                <button class="filter-pill" data-sev="Low" type="button">Low</button>
+              </div>
+            </div>
+            <div id="issuesContainer" class="issue-list"></div>
+          </section>
+
+          <!-- 4. Interactive Actionable Checklist -->
+          <section class="card">
+            <div class="card-header">
+              <h3 class="card-title">✅ Operational Action Checklist</h3>
+              <span id="checklistCounter" class="pill">0 / 0</span>
+            </div>
+            <div class="checklist-progress">
+              <div id="checklistProgressBar" class="checklist-progress-bar" style="width: 0%;"></div>
+            </div>
+            <ul id="checklistContainer" class="checklist"></ul>
+            <form id="addTaskForm" class="add-task-row">
+              <input id="customTaskInput" class="text-input" type="text" placeholder="Add custom maintenance task..." maxlength="240" />
+              <button class="btn btn-secondary btn-sm" type="submit">Add</button>
+            </form>
+          </section>
+
+          <!-- 5. Staff Performance -->
+          <section class="card">
+            <div class="card-header">
+              <h3 class="card-title">👥 Staff &amp; Host Performance</h3>
+            </div>
+            <p id="staffPerformanceText" class="staff-text"></p>
+          </section>
+
+          <!-- 6. Export Options -->
+          <section class="card">
+            <div class="card-header">
+              <h3 class="card-title">📤 Export Report</h3>
+              <span id="modelMetaTag" class="muted"></span>
+            </div>
+            <div class="export-grid">
+              <button id="btnExportPdf" class="btn btn-primary btn-sm" type="button">PDF Report</button>
+              <button id="btnExportCsv" class="btn btn-secondary btn-sm" type="button">CSV File</button>
+              <button id="btnCopyMd" class="btn btn-secondary btn-sm" type="button">Copy MD</button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- History View -->
+      <section id="historyView" class="card hidden">
+        <div class="card-header">
+          <h2 class="card-title">Saved Reports</h2>
+          <div style="display:flex; gap:6px;">
+            <button id="btnClearHistory" class="btn btn-secondary btn-sm" type="button">Clear All</button>
+            <button id="btnCloseHistory" class="btn btn-primary btn-sm" type="button">Back</button>
+          </div>
+        </div>
+        <div id="historyList"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>
